@@ -1,0 +1,1356 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Minesweeper">
+<meta name="theme-color" content="#F4EFE3">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" type="image/png" href="icon.png">
+<link rel="manifest" href="manifest.json">
+<title>Minesweeper</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Poppins:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;0,900;1,700&display=swap');
+
+:root {
+  --bg: #F4EFE3;
+  --bg2: #FFFFFF;
+  --bg3: #E9E1CC;
+  --ink: #1A1A1A;
+  --red: #D7263D;
+  --red-dim: #A11B2C;
+  --red-tint: #F6D3D8;
+  --red-tint2: #EFBEC5;
+  --yellow: #FFD100;
+  --yellow-dim: #D1A800;
+  --blue: #1B4F9C;
+  --blue-dim: #123A73;
+  --blue-tint: #DAE4F3;
+  --blue-tint2: #C0D1EA;
+  --ochre: #C97A25;
+  --ochre-dim: #9C5E17;
+  --ochre-tint: #F1DDBF;
+  --fg: var(--red);
+  --text-dark: #1A1A1A;
+  --border: #1A1A1A;
+  --seg-off: #E3DACB;
+}
+
+* {
+  margin:0; padding:0; box-sizing:border-box;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  -moz-user-select: none;
+  -ms-user-select: none;
+  user-select: none;
+}
+input {
+  -webkit-touch-callout: default;
+  -webkit-user-select: text;
+  -moz-user-select: text;
+  user-select: text;
+}
+
+html, body { touch-action: manipulation; }
+
+body {
+  background: var(--bg);
+  color: var(--text-dark);
+  font-family: 'Poppins', sans-serif;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: calc(2.2rem + env(safe-area-inset-top)) calc(1.2rem + env(safe-area-inset-right)) calc(4rem + env(safe-area-inset-bottom)) calc(1.2rem + env(safe-area-inset-left));
+}
+
+/* Bauhaus geometric accent shapes, fixed backdrop */
+body::before {
+  content:'';
+  position:fixed; inset:0;
+  background-image:
+    radial-gradient(circle at 88% 6%, var(--yellow) 0 58px, transparent 59px),
+    radial-gradient(circle at 4% 94%, var(--blue) 0 42px, transparent 43px);
+  background-repeat:no-repeat;
+  opacity:0.14;
+  pointer-events:none; z-index:0;
+}
+
+/* ── HEADER ── */
+.header { text-align: center; margin-bottom: 1.6rem; z-index: 1; }
+.label-top {
+  font-weight: 800;
+  letter-spacing: 0.3em;
+  font-size: 1.5rem;
+  color: var(--ink);
+  text-transform: uppercase;
+  margin-bottom: 0.25rem;
+  padding-left: 0.3em; /* balance trailing letter-spacing */
+}
+.label-sub {
+  font-size: 0.6rem;
+  letter-spacing: 0.3em;
+  color: rgba(26,26,26,0.4);
+  text-transform: uppercase;
+}
+.header::after {
+  content: '';
+  display: block;
+  width: 84px; height: 6px;
+  margin: 0.6rem auto 0;
+  background: linear-gradient(to right,
+    var(--red) 0 33.33%,
+    var(--yellow) 33.33% 66.66%,
+    var(--blue) 66.66% 100%);
+}
+
+/* ── LAYOUT ── */
+.col {
+  z-index: 1;
+  width: 100%;
+  max-width: 560px;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 1.1rem;
+}
+.board-wrap {
+  z-index: 1;
+  width: 100%;
+  max-width: 1000px;
+  margin: 1.1rem 0;
+}
+.hidden { display: none !important; }
+
+/* ── SIZE TABS ── */
+.size-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.35rem;
+  width: 100%;
+}
+@media (min-width: 620px) { .size-row { grid-template-columns: repeat(6, 1fr); } }
+.size-btn {
+  font-family: 'Poppins', sans-serif;
+  text-transform: uppercase;
+  padding: 0.5rem 0.15rem 0.45rem;
+  cursor: pointer;
+  border-radius: 0;
+  border: 2px solid var(--border);
+  background: var(--bg2);
+  color: rgba(26,26,26,0.45);
+  transition: all 0.18s;
+  text-align: center;
+  white-space: nowrap;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.05rem;
+}
+.size-name { font-size: 0.56rem; font-weight: 800; letter-spacing: 0.08em; }
+.size-dim  { font-size: 0.5rem; font-weight: 600; letter-spacing: 0.04em; opacity: 0.75; text-transform: none; }
+.size-btn.selected { box-shadow: 2px 2px 0 var(--ink); color: #fff; }
+.size-btn.selected[data-color="red"]    { background: var(--red);    border-color: var(--red); }
+.size-btn.selected[data-color="yellow"] { background: var(--yellow); border-color: var(--yellow); color: var(--ink); }
+.size-btn.selected[data-color="blue"]   { background: var(--blue);   border-color: var(--blue); }
+.size-btn.selected[data-color="ink"]    { background: var(--ink);    border-color: var(--ink); }
+.size-btn.selected[data-color="ochre"]  { background: var(--ochre);  border-color: var(--ochre); }
+
+/* ── CARD ── */
+.card {
+  width: 100%;
+  background: var(--bg2);
+  border: 2px solid var(--border);
+  border-radius: 0;
+  padding: 1.1rem 1.2rem;
+  box-shadow: 3px 3px 0 var(--ink);
+}
+.card-title {
+  font-size: 0.6rem;
+  letter-spacing: 0.25em;
+  text-transform: uppercase;
+  font-weight: 800;
+  color: var(--ink);
+  margin-bottom: 0.7rem;
+}
+
+/* ── CUSTOM INPUTS ── */
+.input-row { display: flex; align-items: center; justify-content: center; gap: 0.3rem; margin-bottom: 1rem; }
+.field { display: flex; flex-direction: column; align-items: center; gap: 0.3rem; flex: 1; min-width: 0; }
+.field-label {
+  font-size: 0.48rem; letter-spacing: 0.15em; text-transform: uppercase;
+  font-weight: 600; color: rgba(26,26,26,0.5); white-space: nowrap;
+}
+.field input {
+  font-family: 'Poppins', sans-serif;
+  font-weight: 700;
+  font-size: clamp(1.1rem, 6.5vw, 1.75rem);
+  width: 100%;
+  text-align: center;
+  background: transparent;
+  border: none; outline: none; border-radius: 0;
+  color: var(--text-dark);
+  border-bottom: 2px solid var(--border);
+  padding: 0.1rem 0;
+  transition: border-color 0.2s;
+}
+.field input:focus { border-color: var(--red); }
+.sep {
+  font-weight: 700; font-size: 1.3rem; color: rgba(26,26,26,0.35);
+  padding-top: 1.1rem; flex-shrink: 0;
+}
+
+/* ── BUTTONS ── */
+.btn-row { display: flex; gap: 0.6rem; width: 100%; }
+.btn {
+  font-family: 'Poppins', sans-serif;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  padding: 0.75rem 0;
+  cursor: pointer;
+  border-radius: 0;
+  border: 2px solid var(--border);
+  background: var(--bg2);
+  color: var(--text-dark);
+  transition: all 0.18s;
+  flex: 1;
+  text-align: center;
+}
+.btn:active { background: var(--bg3); }
+.btn.btn-primary {
+  background: var(--red); color: #fff; border-color: var(--red);
+  box-shadow: 3px 3px 0 var(--ink);
+}
+.btn.btn-primary:active { background: var(--red-dim); box-shadow: 1px 1px 0 var(--ink); }
+.btn.btn-blue {
+  background: var(--blue); color: #fff; border-color: var(--blue);
+  box-shadow: 3px 3px 0 var(--ink);
+}
+.btn.btn-blue:active { background: var(--blue-dim); box-shadow: 1px 1px 0 var(--ink); }
+
+/* ── MODE / ZOOM SWITCHERS ── */
+.tool-row { display: flex; gap: 0.4rem; width: 100%; align-items: stretch; }
+.style-btn {
+  flex: 1;
+  font-family: 'Poppins', sans-serif;
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  padding: 0.55rem 0.2rem;
+  cursor: pointer;
+  border-radius: 0;
+  border: 2px solid var(--border);
+  background: var(--bg2);
+  color: rgba(26,26,26,0.5);
+  transition: all 0.18s;
+  text-align: center;
+  display: flex; align-items: center; justify-content: center; gap: 0.4rem;
+}
+.style-btn svg { width: 16px; height: 16px; flex-shrink: 0; }
+.style-btn.selected { color: #fff; box-shadow: 2px 2px 0 var(--ink); }
+#mode-dig.selected  { background: var(--blue); border-color: var(--blue); }
+#mode-flag.selected { background: var(--red);  border-color: var(--red); }
+.style-btn:active { background: var(--bg3); }
+.zoom-btn { flex: 0 0 46px; font-size: 1.05rem; letter-spacing: 0; color: var(--ink); }
+.zoom-label {
+  flex: 1;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 0.62rem; font-weight: 700; letter-spacing: 0.15em;
+  border: 2px solid var(--border);
+  background: var(--bg);
+  font-variant-numeric: tabular-nums;
+  text-transform: uppercase;
+}
+.zoom-fit { flex: 0 0 64px; color: var(--ink); }
+
+/* ── STATUS CARD (7-segment counters + face) ── */
+.status-card {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.9rem 1rem;
+}
+.counter { display: flex; flex-direction: column; align-items: center; gap: 0.35rem; }
+.seg-row { display: flex; align-items: center; gap: 3px; }
+.seg-digit { width: 28px; height: 50px; position: relative; flex-shrink: 0; }
+.seg { position: absolute; background: var(--seg-off); border-radius: 0; transition: background 0.05s; }
+.seg.on { background: var(--fg); }
+.seg-row.blue .seg.on { background: var(--blue); }
+.seg-a { top:1px;  left:4px;  width:20px; height:4px; }
+.seg-g { top:23px; left:4px;  width:20px; height:4px; }
+.seg-d { top:45px; left:4px;  width:20px; height:4px; }
+.seg-f { top:4px;  left:1px;  width:4px;  height:19px; }
+.seg-b { top:4px;  right:1px; width:4px;  height:19px; }
+.seg-e { top:27px; left:1px;  width:4px;  height:19px; }
+.seg-c { top:27px; right:1px; width:4px;  height:19px; }
+.seg-label {
+  font-size: 0.52rem; font-weight: 600; letter-spacing: 0.25em;
+  color: rgba(26,26,26,0.35); text-transform: uppercase;
+}
+.face-btn {
+  width: 58px; height: 58px;
+  border: 2px solid var(--border);
+  background: var(--bg);
+  border-radius: 0;
+  box-shadow: 3px 3px 0 var(--ink);
+  cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  transition: box-shadow 0.1s, transform 0.1s;
+}
+.face-btn:active { box-shadow: 1px 1px 0 var(--ink); transform: translate(2px,2px); }
+.face-btn svg { width: 42px; height: 42px; display: block; }
+
+/* ── RESULT BANNER ── */
+.result-card { display: flex; flex-direction: column; align-items: center; gap: 0.35rem; padding: 1rem; text-align: center; }
+.result-msg {
+  font-weight: 800; font-size: 1.3rem; letter-spacing: 0.2em; padding-left: 0.2em;
+  text-transform: uppercase;
+}
+.result-card.lose .result-msg { color: var(--red); animation: pulse 0.8s ease-in-out 3; }
+.result-card.win  .result-msg { color: var(--blue); }
+.result-sub {
+  font-size: 0.6rem; letter-spacing: 0.22em; color: rgba(26,26,26,0.5);
+  text-transform: uppercase; font-weight: 600;
+}
+@keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.3; } }
+
+/* ── BOARD ── */
+.board-card { padding: 0; overflow: hidden; }
+.board-card.shake { animation: shake 0.45s; }
+@keyframes shake {
+  0%,100% { transform: translate(0,0); }
+  20% { transform: translate(-6px, 2px); }
+  40% { transform: translate(5px, -3px); }
+  60% { transform: translate(-4px, 1px); }
+  80% { transform: translate(3px, 0); }
+}
+.board-viewport {
+  position: relative;
+  overflow: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  touch-action: pan-x pan-y;
+  max-height: 70vh;
+  max-height: 70dvh;
+  padding: 12px;
+  background: var(--bg3);
+}
+.board {
+  --cell: 30px;
+  --gap: 2px;
+  --cols: 9;
+  display: grid;
+  grid-template-columns: repeat(var(--cols), var(--cell));
+  grid-auto-rows: var(--cell);
+  gap: var(--gap);
+  width: max-content;
+  margin: 0 auto;
+  background: var(--ink);
+  border: 2px solid var(--ink);
+  touch-action: pan-x pan-y;
+}
+.cell {
+  width: var(--cell);
+  height: var(--cell);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+  font-size: calc(var(--cell) * 0.6);
+  line-height: 1;
+  cursor: pointer;
+  overflow: hidden;
+}
+.cell svg { width: 74%; height: 74%; display: block; pointer-events: none; }
+.c-hidden {
+  background: var(--bg2);
+  box-shadow: inset calc(var(--cell) * -0.09) calc(var(--cell) * -0.09) 0 var(--bg3);
+}
+.c-hidden.pressing { background: var(--bg3); box-shadow: none; }
+.c-open { background: var(--bg); cursor: default; }
+.c-flag svg { animation: pop 0.18s ease-out; }
+@keyframes pop { 0% { transform: scale(0.3); } 70% { transform: scale(1.15); } 100% { transform: scale(1); } }
+.c-boom { background: var(--red); }
+.c-boom svg { animation: pop 0.25s ease-out; }
+.c-wrong { background: var(--red-tint); }
+.n1 { color: var(--blue); }
+.n2 { color: var(--ochre); }
+.n3 { color: var(--red); }
+.n4 { color: var(--blue-dim); }
+.n5 { color: var(--red-dim); }
+.n6 { color: var(--ochre-dim); }
+.n7 { color: var(--ink); }
+.n8 { color: #8A8270; }
+
+.info-line {
+  font-size: 0.56rem;
+  letter-spacing: 0.2em;
+  color: rgba(26,26,26,0.35);
+  text-transform: uppercase;
+  text-align: center;
+  line-height: 1.8;
+}
+.toggle-row { display: flex; justify-content: center; gap: 0.6rem; }
+.toggle-row .btn { flex: 0 0 auto; padding: 0.55rem 1.4rem; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="label-top">Minesweeper</div>
+  <div class="label-sub">clear the field &middot; flag the mines</div>
+</div>
+
+<div class="col">
+  <div class="size-row" id="size-row"></div>
+
+  <div class="card hidden" id="custom-card">
+    <div class="card-title">Custom Field</div>
+    <div class="input-row">
+      <div class="field">
+        <div class="field-label">Rows (5–50)</div>
+        <input type="number" id="in-rows" min="5" max="50" value="12" inputmode="numeric">
+      </div>
+      <div class="sep">×</div>
+      <div class="field">
+        <div class="field-label">Cols (5–50)</div>
+        <input type="number" id="in-cols" min="5" max="50" value="12" inputmode="numeric">
+      </div>
+      <div class="sep">·</div>
+      <div class="field">
+        <div class="field-label">Mines</div>
+        <input type="number" id="in-mines" min="1" max="999" value="24" inputmode="numeric">
+      </div>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-primary" id="custom-start">Start</button>
+    </div>
+  </div>
+
+  <div class="card status-card">
+    <div class="counter">
+      <div class="seg-row" id="mine-seg"></div>
+      <div class="seg-label">mines</div>
+    </div>
+    <button class="face-btn" id="face-btn" aria-label="New game"></button>
+    <div class="counter">
+      <div class="seg-row blue" id="time-seg"></div>
+      <div class="seg-label">time</div>
+    </div>
+  </div>
+
+  <div class="card result-card hidden" id="result-card">
+    <div class="result-msg" id="result-msg"></div>
+    <div class="result-sub" id="result-sub"></div>
+  </div>
+
+  <div class="tool-row">
+    <button class="style-btn selected" id="mode-dig">
+      <svg viewBox="0 0 20 20"><rect x="3" y="3" width="14" height="14" fill="currentColor"/></svg>Dig
+    </button>
+    <button class="style-btn" id="mode-flag">
+      <svg viewBox="0 0 20 20"><rect x="7" y="2" width="2.5" height="14" fill="currentColor"/><polygon points="9.5,2 17,6 9.5,10" fill="currentColor"/><rect x="3" y="15.5" width="11" height="2.5" fill="currentColor"/></svg>Flag
+    </button>
+  </div>
+
+  <div class="tool-row">
+    <button class="style-btn zoom-btn" id="zoom-out" aria-label="Zoom out">&minus;</button>
+    <div class="zoom-label" id="zoom-label">100%</div>
+    <button class="style-btn zoom-fit" id="zoom-fit">Fit</button>
+    <button class="style-btn zoom-btn" id="zoom-in" aria-label="Zoom in">+</button>
+  </div>
+</div>
+
+<div class="board-wrap">
+  <div class="card board-card" id="board-card">
+    <div class="board-viewport" id="viewport">
+      <div class="board" id="board"></div>
+    </div>
+  </div>
+</div>
+
+<div class="col">
+  <div class="info-line">
+    tap to dig &middot; long-press or right-click to flag<br>
+    tap a number to clear around it &middot; pinch to zoom
+  </div>
+  <div class="toggle-row">
+    <button class="btn" id="sound-btn">Sound: On</button>
+  </div>
+  <div class="info-line" id="info-line"></div>
+</div>
+
+<script>
+// ══════════════════════════════════════════════════════
+//  GENERAL
+// ══════════════════════════════════════════════════════
+const $ = id => document.getElementById(id);
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+
+document.addEventListener('selectstart', function (e) {
+  const tag = e.target.tagName;
+  if (tag !== 'INPUT' && tag !== 'TEXTAREA') e.preventDefault();
+});
+// iOS Safari ignores user-scalable=no; stop it zooming the whole
+// page so pinches only ever zoom the minefield.
+document.addEventListener('gesturestart', e => e.preventDefault());
+
+// ══════════════════════════════════════════════════════
+//  7-SEGMENT ENGINE
+// ══════════════════════════════════════════════════════
+const SEG_MAP = {
+  '0':[1,1,1,1,1,1,0],'1':[0,1,1,0,0,0,0],'2':[1,1,0,1,1,0,1],
+  '3':[1,1,1,1,0,0,1],'4':[0,1,1,0,0,1,1],'5':[1,0,1,1,0,1,1],
+  '6':[1,0,1,1,1,1,1],'7':[1,1,1,0,0,0,0],'8':[1,1,1,1,1,1,1],
+  '9':[1,1,1,1,0,1,1],'-':[0,0,0,0,0,0,1],
+};
+function makeDigit() {
+  const d = document.createElement('div');
+  d.className = 'seg-digit';
+  ['a','b','c','d','e','f','g'].forEach(s => {
+    const el = document.createElement('div');
+    el.className = `seg seg-${s}`;
+    d.appendChild(el);
+  });
+  return d;
+}
+function setDigit(el, ch) {
+  const p = SEG_MAP[ch] || [0,0,0,0,0,0,0];
+  ['a','b','c','d','e','f','g'].forEach((n,i) => {
+    el.querySelector(`.seg-${n}`).classList.toggle('on', !!p[i]);
+  });
+}
+function buildDigits(container, n) {
+  const out = [];
+  for (let i = 0; i < n; i++) { const d = makeDigit(); container.appendChild(d); out.push(d); }
+  return out;
+}
+function writeDigits(digits, str) {
+  digits.forEach((d, i) => setDigit(d, str[i] || '0'));
+}
+const mineDigits = buildDigits($('mine-seg'), 3);
+const timeDigits = buildDigits($('time-seg'), 3);
+
+// ══════════════════════════════════════════════════════
+//  AUDIO ENGINE (same synthesized style as the clock)
+// ══════════════════════════════════════════════════════
+const SOUND_KEY = 'minesweeperSound';
+let soundOn = true;
+try { soundOn = localStorage.getItem(SOUND_KEY) !== 'off'; } catch (e) {}
+let audioCtx = null;
+
+function getAudioCtx() {
+  if (!audioCtx || audioCtx.state === 'closed') {
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  }
+  if (audioCtx.state !== 'running') audioCtx.resume().catch(() => {});
+  return audioCtx;
+}
+function resumeAudioOnForeground() {
+  if (!audioCtx) return;
+  if (audioCtx.state === 'closed') {
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  } else if (audioCtx.state !== 'running') {
+    audioCtx.resume().catch(() => {});
+  }
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') resumeAudioOnForeground();
+});
+window.addEventListener('pageshow', resumeAudioOnForeground);
+window.addEventListener('focus', resumeAudioOnForeground);
+
+// iOS only lets audio start inside a user gesture: unlock it on the
+// first touch/click by playing a silent one-sample buffer.
+function unlockAudio() {
+  try {
+    const ctx = getAudioCtx();
+    const b = ctx.createBuffer(1, 1, 22050);
+    const s = ctx.createBufferSource();
+    s.buffer = b; s.connect(ctx.destination); s.start(0);
+  } catch (e) {}
+}
+['touchend', 'click', 'keydown'].forEach(ev =>
+  document.addEventListener(ev, unlockAudio, { once: true, capture: true }));
+
+function withAudio(fn) {
+  if (!soundOn) return;
+  try { const ctx = getAudioCtx(); fn(ctx, ctx.currentTime); } catch (e) {}
+}
+
+let noiseBuffer = null;
+function getNoiseBuffer(ctx) {
+  if (!noiseBuffer) {
+    const len = Math.floor(ctx.sampleRate * 0.03);
+    noiseBuffer = ctx.createBuffer(1, len, ctx.sampleRate);
+    const data = noiseBuffer.getChannelData(0);
+    for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 4);
+  }
+  return noiseBuffer;
+}
+
+// Mechanical button click — identical to the clock app's.
+function clickAt(ctx, now, freq, vol) {
+  const noise = ctx.createBufferSource();
+  noise.buffer = getNoiseBuffer(ctx);
+  const bp = ctx.createBiquadFilter();
+  bp.type = 'bandpass'; bp.frequency.setValueAtTime(freq, now); bp.Q.value = 0.9;
+  const ng = ctx.createGain();
+  ng.gain.setValueAtTime(0.5 * vol, now);
+  ng.gain.exponentialRampToValueAtTime(0.001, now + 0.022);
+  noise.connect(bp).connect(ng).connect(ctx.destination);
+  noise.start(now); noise.stop(now + 0.03);
+
+  const thock = ctx.createOscillator(), tg = ctx.createGain();
+  thock.type = 'sine';
+  thock.frequency.setValueAtTime(180, now);
+  thock.frequency.exponentialRampToValueAtTime(90, now + 0.02);
+  tg.gain.setValueAtTime(0.18 * vol, now);
+  tg.gain.exponentialRampToValueAtTime(0.001, now + 0.025);
+  thock.connect(tg).connect(ctx.destination);
+  thock.start(now); thock.stop(now + 0.03);
+}
+function playButtonClickSound() { withAudio((ctx, now) => clickAt(ctx, now, 2600, 1)); }
+document.addEventListener('click', function (e) {
+  if (e.target.closest('button')) playButtonClickSound();
+}, true);
+
+// Dig one tile: a lighter, higher click.
+function playDigSound() { withAudio((ctx, now) => clickAt(ctx, now, 3400, 0.75)); }
+
+// Open a whole region: a quick ripple of clicks climbing in pitch.
+function playCascadeSound(count) {
+  withAudio((ctx, now) => {
+    const n = clamp(Math.round(count / 6), 3, 7);
+    for (let i = 0; i < n; i++) clickAt(ctx, now + i * 0.035, 2200 + i * 450, 0.7 - i * 0.06);
+  });
+}
+
+// Flag: one square-wave blip, like a single beat of the "Pulse" alarm.
+function playFlagSound(on) {
+  withAudio((ctx, now) => {
+    const osc = ctx.createOscillator(), g = ctx.createGain();
+    osc.type = 'square';
+    osc.frequency.setValueAtTime(on ? 880 : 587.33, now);
+    g.gain.setValueAtTime(0.1, now);
+    g.gain.setValueAtTime(0.1, now + 0.06);
+    g.gain.linearRampToValueAtTime(0, now + 0.09);
+    osc.connect(g).connect(ctx.destination);
+    osc.start(now); osc.stop(now + 0.1);
+  });
+}
+
+// Mine hit: a burst of filtered noise plus the falling sawtooth
+// of the clock's "Digital" alarm.
+function playBoomSound() {
+  withAudio((ctx, now) => {
+    const len = Math.floor(ctx.sampleRate * 1.0);
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.5);
+    const src = ctx.createBufferSource(); src.buffer = buf;
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(2400, now);
+    lp.frequency.exponentialRampToValueAtTime(120, now + 0.9);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.6, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 1.0);
+    src.connect(lp).connect(g).connect(ctx.destination);
+    src.start(now); src.stop(now + 1.0);
+
+    const osc = ctx.createOscillator(), og = ctx.createGain(), f = ctx.createBiquadFilter();
+    osc.type = 'sawtooth'; f.type = 'bandpass';
+    f.frequency.setValueAtTime(1200, now);
+    osc.frequency.setValueAtTime(440, now);
+    osc.frequency.exponentialRampToValueAtTime(110, now + 0.6);
+    og.gain.setValueAtTime(0.18, now);
+    og.gain.exponentialRampToValueAtTime(0.001, now + 0.65);
+    osc.connect(f).connect(og).connect(ctx.destination);
+    osc.start(now); osc.stop(now + 0.7);
+
+    const o2 = ctx.createOscillator(), g2 = ctx.createGain();
+    o2.type = 'sawtooth';
+    o2.frequency.setValueAtTime(330, now + 0.38);
+    o2.frequency.exponentialRampToValueAtTime(82, now + 0.88);
+    g2.gain.setValueAtTime(0, now);
+    g2.gain.setValueAtTime(0.13, now + 0.38);
+    g2.gain.exponentialRampToValueAtTime(0.001, now + 0.93);
+    o2.connect(g2).connect(ctx.destination);
+    o2.start(now + 0.38); o2.stop(now + 0.98);
+  });
+}
+
+// Field cleared: the clock's "Chime" arpeggio.
+function playWinSound() {
+  withAudio((ctx, now) => {
+    [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+      const t = now + i * 0.12;
+      const osc = ctx.createOscillator(), gain = ctx.createGain();
+      osc.connect(gain); gain.connect(ctx.destination);
+      osc.type = 'sine'; osc.frequency.setValueAtTime(f, t);
+      gain.gain.setValueAtTime(0, now);
+      gain.gain.setValueAtTime(0, t);
+      gain.gain.linearRampToValueAtTime(0.25, t + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 1.4);
+      osc.start(t); osc.stop(t + 1.5);
+    });
+  });
+}
+
+function applySoundBtn() {
+  const b = $('sound-btn');
+  b.textContent = soundOn ? 'Sound: On' : 'Sound: Off';
+  b.classList.toggle('btn-primary', soundOn);
+}
+$('sound-btn').addEventListener('click', () => {
+  soundOn = !soundOn;
+  try { localStorage.setItem(SOUND_KEY, soundOn ? 'on' : 'off'); } catch (e) {}
+  applySoundBtn();
+  if (soundOn) playButtonClickSound();
+});
+applySoundBtn();
+
+function buzz(ms) { try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) {} }
+
+// ══════════════════════════════════════════════════════
+//  ICONS
+// ══════════════════════════════════════════════════════
+const FLAG_SVG = '<svg viewBox="0 0 20 20"><rect x="8.6" y="2.5" width="2.2" height="12.5" fill="#1A1A1A"/><polygon points="10.8,2.5 17.5,6.3 10.8,10.1" fill="#D7263D"/><rect x="4.5" y="15" width="11" height="2.6" fill="#1A1A1A"/></svg>';
+const MINE_SVG = '<svg viewBox="0 0 20 20"><g stroke="#1A1A1A" stroke-width="2"><line x1="10" y1="1.5" x2="10" y2="18.5"/><line x1="1.5" y1="10" x2="18.5" y2="10"/><line x1="4" y1="4" x2="16" y2="16"/><line x1="16" y1="4" x2="4" y2="16"/></g><circle cx="10" cy="10" r="5.6" fill="#1A1A1A"/><circle cx="8.1" cy="8.1" r="1.7" fill="#FFD100"/></svg>';
+const WRONG_SVG = '<svg viewBox="0 0 20 20"><rect x="8.6" y="2.5" width="2.2" height="12.5" fill="#1A1A1A"/><polygon points="10.8,2.5 17.5,6.3 10.8,10.1" fill="#D7263D"/><rect x="4.5" y="15" width="11" height="2.6" fill="#1A1A1A"/><g stroke="#1B4F9C" stroke-width="2.4"><line x1="2" y1="2" x2="18" y2="18"/><line x1="18" y1="2" x2="2" y2="18"/></g></svg>';
+
+function faceSVG(state) {
+  const fill = state === 'win' ? '#1B4F9C' : state === 'lose' ? '#D7263D' : '#FFD100';
+  const fc = (state === 'win' || state === 'lose') ? '#FFFFFF' : '#1A1A1A';
+  let eyes, mouth;
+  if (state === 'win') {
+    eyes = `<rect x="9" y="13" width="22" height="5.5" fill="${fc}"/>`;
+    mouth = `<path d="M12 24 Q20 32 28 24" stroke="${fc}" stroke-width="2.8" fill="none" stroke-linecap="square"/>`;
+  } else if (state === 'lose') {
+    eyes = `<g stroke="${fc}" stroke-width="2.4"><line x1="11" y1="12" x2="17" y2="18"/><line x1="17" y1="12" x2="11" y2="18"/><line x1="23" y1="12" x2="29" y2="18"/><line x1="29" y1="12" x2="23" y2="18"/></g>`;
+    mouth = `<path d="M12 30 Q20 22 28 30" stroke="${fc}" stroke-width="2.8" fill="none" stroke-linecap="square"/>`;
+  } else {
+    eyes = `<circle cx="14" cy="16" r="2.6" fill="${fc}"/><circle cx="26" cy="16" r="2.6" fill="${fc}"/>`;
+    mouth = state === 'press'
+      ? `<circle cx="20" cy="27" r="4" stroke="${fc}" stroke-width="2.6" fill="none"/>`
+      : `<path d="M12 24 Q20 31 28 24" stroke="${fc}" stroke-width="2.8" fill="none" stroke-linecap="square"/>`;
+  }
+  return `<svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="17.5" fill="${fill}" stroke="#1A1A1A" stroke-width="2.5"/>${eyes}${mouth}</svg>`;
+}
+let faceState = '';
+function setFace(s) {
+  if (s === faceState) return;
+  faceState = s;
+  $('face-btn').innerHTML = faceSVG(s);
+}
+
+// ══════════════════════════════════════════════════════
+//  SIZES
+// ══════════════════════════════════════════════════════
+const PRESETS = [
+  { id: 'mini',         name: 'Mini',         rows: 6,  cols: 6,  mines: 5,   color: 'red' },
+  { id: 'beginner',     name: 'Beginner',     rows: 9,  cols: 9,  mines: 10,  color: 'yellow' },
+  { id: 'intermediate', name: 'Intermediate', rows: 16, cols: 16, mines: 40,  color: 'blue' },
+  { id: 'expert',       name: 'Expert',       rows: 16, cols: 30, mines: 99,  color: 'ink' },
+  { id: 'giant',        name: 'Giant',        rows: 30, cols: 30, mines: 180, color: 'ochre' },
+  { id: 'custom',       name: 'Custom',       rows: 0,  cols: 0,  mines: 0,   color: 'red' },
+];
+const presetById = id => PRESETS.find(p => p.id === id);
+
+const sizeRow = $('size-row');
+PRESETS.forEach(p => {
+  const b = document.createElement('button');
+  b.className = 'size-btn';
+  b.id = 'size-' + p.id;
+  b.dataset.color = p.color;
+  b.innerHTML = `<span class="size-name">${p.name}</span><span class="size-dim">${
+    p.id === 'custom' ? 'your size' : `${p.rows}×${p.cols} · ${p.mines}`}</span>`;
+  b.addEventListener('click', () => selectPreset(p.id));
+  sizeRow.appendChild(b);
+});
+
+const CUSTOM_KEY = 'minesweeperCustom';
+function loadCustom() {
+  try {
+    const c = JSON.parse(localStorage.getItem(CUSTOM_KEY));
+    if (c && c.rows && c.cols && c.mines) return c;
+  } catch (e) {}
+  return { rows: 12, cols: 12, mines: 24 };
+}
+function readCustomInputs() {
+  const rows = clamp(parseInt($('in-rows').value, 10) || 12, 5, 50);
+  const cols = clamp(parseInt($('in-cols').value, 10) || 12, 5, 50);
+  const mines = clamp(parseInt($('in-mines').value, 10) || 1, 1, rows * cols - 9);
+  $('in-rows').value = rows; $('in-cols').value = cols; $('in-mines').value = mines;
+  return { rows, cols, mines };
+}
+(function () {
+  const c = loadCustom();
+  $('in-rows').value = c.rows; $('in-cols').value = c.cols; $('in-mines').value = c.mines;
+})();
+$('custom-start').addEventListener('click', () => {
+  const c = readCustomInputs();
+  try { localStorage.setItem(CUSTOM_KEY, JSON.stringify(c)); } catch (e) {}
+  newGame('custom', c.rows, c.cols, c.mines);
+});
+
+function highlightPreset(id) {
+  PRESETS.forEach(p => $('size-' + p.id).classList.toggle('selected', p.id === id));
+  $('custom-card').classList.toggle('hidden', id !== 'custom');
+}
+function selectPreset(id) {
+  if (id === 'custom') {
+    highlightPreset('custom');
+    if (preset !== 'custom') { const c = readCustomInputs(); newGame('custom', c.rows, c.cols, c.mines); }
+    return;
+  }
+  const p = presetById(id);
+  let rows = p.rows, cols = p.cols;
+  // Wide boards stand upright on a portrait phone so they fit the screen.
+  const portrait = window.innerHeight > window.innerWidth;
+  if (portrait && cols > rows && window.innerWidth < 760) { const t = rows; rows = cols; cols = t; }
+  newGame(id, rows, cols, p.mines);
+}
+
+// ══════════════════════════════════════════════════════
+//  GAME STATE
+// ══════════════════════════════════════════════════════
+const HID = 0, OPEN = 1, FLAG = 2;
+let preset = 'beginner';
+let rows = 9, cols = 9, mineCount = 10;
+let mine = new Uint8Array(0), cnt = new Uint8Array(0), st = new Uint8Array(0);
+let cells = [];
+let started = false, over = false, won = false;
+let opened = 0, flags = 0, boomIdx = -1;
+let mode = 'dig';
+
+const board = $('board');
+const viewport = $('viewport');
+
+function forNb(i, fn) {
+  const r = (i / cols) | 0, c = i % cols;
+  for (let dr = -1; dr <= 1; dr++) {
+    const rr = r + dr;
+    if (rr < 0 || rr >= rows) continue;
+    for (let dc = -1; dc <= 1; dc++) {
+      const cc = c + dc;
+      if ((dr || dc) && cc >= 0 && cc < cols) fn(rr * cols + cc);
+    }
+  }
+}
+
+function buildBoard() {
+  board.style.setProperty('--cols', cols);
+  const frag = document.createDocumentFragment();
+  cells = new Array(rows * cols);
+  for (let i = 0; i < rows * cols; i++) {
+    const el = document.createElement('div');
+    el.className = 'cell c-hidden';
+    el.dataset.i = i;
+    el._h = '';
+    cells[i] = el;
+    frag.appendChild(el);
+  }
+  board.innerHTML = '';
+  board.appendChild(frag);
+}
+
+function newGame(id, r, c, m) {
+  preset = id; rows = r; cols = c; mineCount = m;
+  const n = rows * cols;
+  mine = new Uint8Array(n); cnt = new Uint8Array(n); st = new Uint8Array(n);
+  started = false; over = false; won = false;
+  opened = 0; flags = 0; boomIdx = -1;
+  timerReset();
+  highlightPreset(id);
+  buildBoard();
+  $('result-card').classList.add('hidden');
+  setFace('play');
+  updateCounter();
+  updateInfo();
+  fitZoom();
+  save();
+}
+
+function placeMines(safe) {
+  const n = rows * cols;
+  const banned = new Uint8Array(n);
+  banned[safe] = 1;
+  // First tap always opens a pocket when there's room for it.
+  if (n - 9 >= mineCount) forNb(safe, k => banned[k] = 1);
+  const pool = [];
+  for (let i = 0; i < n; i++) if (!banned[i]) pool.push(i);
+  for (let k = 0; k < mineCount; k++) {
+    const j = k + Math.floor(Math.random() * (pool.length - k));
+    const t = pool[k]; pool[k] = pool[j]; pool[j] = t;
+    mine[pool[k]] = 1;
+  }
+  for (let i = 0; i < n; i++) {
+    if (mine[i]) continue;
+    let s = 0; forNb(i, k => s += mine[k]); cnt[i] = s;
+  }
+}
+
+function paint(i) {
+  const el = cells[i], s = st[i];
+  let cls = 'cell', html = '';
+  if (s === OPEN) {
+    if (mine[i]) { cls += ' c-open c-mine' + (i === boomIdx ? ' c-boom' : ''); html = MINE_SVG; }
+    else { cls += ' c-open'; if (cnt[i]) { cls += ' n' + cnt[i]; html = String(cnt[i]); } }
+  } else if (s === FLAG) {
+    if (over && !won && !mine[i]) { cls += ' c-open c-wrong'; html = WRONG_SVG; }
+    else { cls += ' c-hidden c-flag'; html = FLAG_SVG; }
+  } else {
+    cls += ' c-hidden';
+  }
+  if (el.className !== cls) el.className = cls;
+  if (el._h !== html) { el.innerHTML = html; el._h = html; }
+}
+function paintAll() { for (let i = 0; i < cells.length; i++) paint(i); }
+
+function openFrom(i) {
+  const stack = [i]; let n = 0;
+  while (stack.length) {
+    const j = stack.pop();
+    if (st[j] !== HID) continue;
+    st[j] = OPEN; opened++; n++;
+    paint(j);
+    if (cnt[j] === 0) forNb(j, k => { if (st[k] === HID) stack.push(k); });
+  }
+  return n;
+}
+
+function reveal(i) {
+  if (over || st[i] !== HID) return;
+  if (!started) { placeMines(i); started = true; timerStart(); }
+  if (mine[i]) { lose(i); return; }
+  const n = openFrom(i);
+  if (checkWin()) return;
+  if (n > 1) playCascadeSound(n); else playDigSound();
+  save();
+}
+
+// Tap an opened number whose flags are all placed to open the rest.
+function chord(i) {
+  if (over || st[i] !== OPEN || !cnt[i]) return;
+  let f = 0, hidden = [];
+  forNb(i, k => { if (st[k] === FLAG) f++; else if (st[k] === HID) hidden.push(k); });
+  if (f !== cnt[i] || !hidden.length) return;
+  const hit = hidden.find(k => mine[k]);
+  if (hit !== undefined) { lose(hit); return; }
+  let n = 0;
+  hidden.forEach(k => n += openFrom(k));
+  if (checkWin()) return;
+  if (n > 1) playCascadeSound(n); else playDigSound();
+  save();
+}
+
+function toggleFlag(i) {
+  if (over || st[i] === OPEN) return;
+  if (st[i] === FLAG) { st[i] = HID; flags--; playFlagSound(false); }
+  else { st[i] = FLAG; flags++; playFlagSound(true); }
+  buzz(12);
+  paint(i);
+  updateCounter();
+  save();
+}
+
+function lose(i) {
+  over = true; won = false; boomIdx = i;
+  timerStop();
+  for (let k = 0; k < st.length; k++) if (mine[k] && st[k] === HID) st[k] = OPEN;
+  st[i] = OPEN;
+  paintAll();
+  setFace('lose');
+  playBoomSound();
+  buzz([30, 40, 60]);
+  const bc = $('board-card');
+  bc.classList.remove('shake'); void bc.offsetWidth; bc.classList.add('shake');
+  showResult();
+  save();
+}
+
+function checkWin() {
+  if (opened !== rows * cols - mineCount) return false;
+  over = true; won = true;
+  timerStop();
+  for (let k = 0; k < st.length; k++) if (mine[k]) st[k] = FLAG;
+  flags = mineCount;
+  paintAll();
+  updateCounter();
+  setFace('win');
+  playWinSound();
+  const secs = Math.floor(elapsedMs() / 1000);
+  newRecord = false;
+  if (preset !== 'custom') {
+    const best = getBest(preset);
+    if (best == null || secs < best) { setBest(preset, secs); newRecord = true; }
+  }
+  showResult();
+  updateInfo();
+  save();
+  return true;
+}
+
+let newRecord = false;
+function showResult() {
+  const card = $('result-card');
+  card.classList.remove('hidden', 'win', 'lose');
+  card.classList.add(won ? 'win' : 'lose');
+  const secs = Math.floor(elapsedMs() / 1000);
+  $('result-msg').textContent = won ? 'Cleared' : 'Boom';
+  if (won) {
+    $('result-sub').textContent = newRecord ? `${fmtTime(secs)} · new best!` : `${fmtTime(secs)} · tap the face to play again`;
+  } else {
+    $('result-sub').textContent = 'tap the face to try again';
+  }
+}
+
+function updateCounter() {
+  const left = mineCount - flags;
+  let s;
+  if (left < 0) s = '-' + String(Math.min(99, -left)).padStart(2, '0');
+  else s = String(Math.min(999, left)).padStart(3, '0');
+  writeDigits(mineDigits, s);
+}
+
+// ══════════════════════════════════════════════════════
+//  TIMER
+// ══════════════════════════════════════════════════════
+let tAccum = 0, tStart = 0, tRunning = false, tInterval = null;
+function elapsedMs() { return tAccum + (tRunning ? Date.now() - tStart : 0); }
+function updateTimeDisplay() {
+  writeDigits(timeDigits, String(Math.min(999, Math.floor(elapsedMs() / 1000))).padStart(3, '0'));
+}
+function timerStart() {
+  if (tRunning) return;
+  tStart = Date.now(); tRunning = true;
+  tInterval = setInterval(updateTimeDisplay, 200);
+  updateTimeDisplay();
+}
+function timerStop() {
+  if (!tRunning) return;
+  tAccum += Date.now() - tStart; tRunning = false;
+  clearInterval(tInterval);
+  updateTimeDisplay();
+}
+function timerReset() {
+  timerStop();
+  tAccum = 0;
+  updateTimeDisplay();
+}
+// The clock pauses while the app is in the background.
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') { timerStop(); save(); }
+  else if (started && !over) timerStart();
+});
+window.addEventListener('pagehide', save);
+
+function fmtTime(s) { return s >= 60 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : `${s}s`; }
+
+// ══════════════════════════════════════════════════════
+//  BEST TIMES
+// ══════════════════════════════════════════════════════
+const BEST_KEY = 'minesweeperBest';
+function bests() { try { return JSON.parse(localStorage.getItem(BEST_KEY)) || {}; } catch (e) { return {}; } }
+function getBest(id) { const b = bests()[id]; return typeof b === 'number' ? b : null; }
+function setBest(id, s) { const b = bests(); b[id] = s; try { localStorage.setItem(BEST_KEY, JSON.stringify(b)); } catch (e) {} }
+
+function updateInfo() {
+  const p = presetById(preset);
+  let txt = `${p.name} · ${rows}×${cols} · ${mineCount} mines`;
+  if (preset !== 'custom') {
+    const b = getBest(preset);
+    txt += b == null ? ' · no best yet' : ` · best ${fmtTime(b)}`;
+  }
+  $('info-line').textContent = txt;
+}
+
+// ══════════════════════════════════════════════════════
+//  SAVE / RESTORE (home-screen apps get closed often)
+// ══════════════════════════════════════════════════════
+const SAVE_KEY = 'minesweeperGame';
+function save() {
+  try {
+    localStorage.setItem(SAVE_KEY, JSON.stringify({
+      preset, rows, cols, mineCount, started, over, won, boomIdx, newRecord,
+      mine: started ? Array.prototype.join.call(mine, '') : '',
+      st: Array.prototype.join.call(st, ''),
+      elapsed: elapsedMs(),
+    }));
+  } catch (e) {}
+}
+function restore() {
+  let g;
+  try { g = JSON.parse(localStorage.getItem(SAVE_KEY)); } catch (e) { return false; }
+  if (!g || !presetById(g.preset) || !g.rows || !g.cols) return false;
+  const n = g.rows * g.cols;
+  if (g.st.length !== n || (g.started && g.mine.length !== n)) return false;
+  preset = g.preset; rows = g.rows; cols = g.cols; mineCount = g.mineCount;
+  mine = new Uint8Array(n); cnt = new Uint8Array(n); st = new Uint8Array(n);
+  for (let i = 0; i < n; i++) { st[i] = +g.st[i]; if (g.started) mine[i] = +g.mine[i]; }
+  for (let i = 0; i < n; i++) { if (!mine[i]) { let s = 0; forNb(i, k => s += mine[k]); cnt[i] = s; } }
+  started = g.started; over = g.over; won = g.won; boomIdx = g.boomIdx; newRecord = !!g.newRecord;
+  opened = 0; flags = 0;
+  for (let i = 0; i < n; i++) { if (st[i] === OPEN && !mine[i]) opened++; if (st[i] === FLAG) flags++; }
+  tAccum = g.elapsed || 0; tRunning = false;
+  updateTimeDisplay();
+  highlightPreset(preset);
+  buildBoard();
+  paintAll();
+  updateCounter();
+  updateInfo();
+  setFace(over ? (won ? 'win' : 'lose') : 'play');
+  if (over) showResult(); else $('result-card').classList.add('hidden');
+  if (started && !over) timerStart();
+  fitZoom();
+  return true;
+}
+
+// ══════════════════════════════════════════════════════
+//  MODE (Dig / Flag)
+// ══════════════════════════════════════════════════════
+function setMode(m) {
+  mode = m;
+  $('mode-dig').classList.toggle('selected', m === 'dig');
+  $('mode-flag').classList.toggle('selected', m === 'flag');
+}
+$('mode-dig').addEventListener('click', () => setMode('dig'));
+$('mode-flag').addEventListener('click', () => setMode('flag'));
+$('face-btn').addEventListener('click', () => {
+  if (preset === 'custom') { const c = readCustomInputs(); newGame('custom', c.rows, c.cols, c.mines); }
+  else selectPreset(preset);
+});
+
+// Primary action = a tap / left click. Secondary = long-press / right-click.
+function primaryAction(i) {
+  if (over) return;
+  if (st[i] === OPEN) { chord(i); return; }
+  if (mode === 'flag') toggleFlag(i);
+  else if (st[i] === HID) reveal(i);
+}
+function secondaryAction(i) {
+  if (over) return;
+  if (st[i] === OPEN) { chord(i); return; }
+  if (mode === 'flag') { if (st[i] === HID) reveal(i); }
+  else toggleFlag(i);
+}
+
+// ══════════════════════════════════════════════════════
+//  INPUT: TAP, LONG-PRESS, RIGHT-CLICK
+// ══════════════════════════════════════════════════════
+const LONG_PRESS_MS = 380;
+const MOVE_TOLERANCE = 10;
+const activePointers = new Set();
+let press = null;
+let lastPointerType = 'mouse';
+let multiTouch = false;
+
+function cancelPress() {
+  if (!press) return;
+  clearTimeout(press.timer);
+  if (press.el) press.el.classList.remove('pressing');
+  press = null;
+  if (!over) setFace('play');
+}
+
+board.addEventListener('pointerdown', e => {
+  lastPointerType = e.pointerType;
+  activePointers.add(e.pointerId);
+  if (activePointers.size > 1) { multiTouch = true; cancelPress(); return; }
+  if (e.button !== 0) return; // right-click is handled by contextmenu
+  const el = e.target.closest('.cell');
+  if (!el || over) return;
+  const i = +el.dataset.i;
+  press = { id: e.pointerId, i, x: e.clientX, y: e.clientY, el: null, timer: 0 };
+  if (st[i] === HID && mode === 'dig') {
+    press.el = el;
+    el.classList.add('pressing');
+    setFace('press');
+  }
+  press.timer = setTimeout(() => {
+    if (!press || press.id !== e.pointerId) return;
+    const idx = press.i;
+    cancelPress();
+    press = { id: e.pointerId, i: idx, longFired: true, timer: 0 };
+    secondaryAction(idx);
+  }, LONG_PRESS_MS);
+});
+
+board.addEventListener('pointermove', e => {
+  if (!press || press.id !== e.pointerId || press.longFired) return;
+  if (Math.hypot(e.clientX - press.x, e.clientY - press.y) > MOVE_TOLERANCE) cancelPress();
+});
+
+function endPointer(e, cancelled) {
+  activePointers.delete(e.pointerId);
+  if (multiTouch) {
+    if (!activePointers.size) multiTouch = false;
+    cancelPress();
+    return;
+  }
+  if (!press || press.id !== e.pointerId) return;
+  const { i, longFired } = press;
+  cancelPress();
+  if (!cancelled && !longFired) primaryAction(i);
+}
+board.addEventListener('pointerup', e => endPointer(e, false));
+board.addEventListener('pointercancel', e => endPointer(e, true));
+window.addEventListener('pointerup', e => activePointers.delete(e.pointerId));
+
+board.addEventListener('contextmenu', e => {
+  e.preventDefault();
+  // Touch long-press is handled by our own timer; ignore the browser's.
+  if (lastPointerType === 'touch' || lastPointerType === 'pen') return;
+  cancelPress();
+  const el = e.target.closest('.cell');
+  if (el) secondaryAction(+el.dataset.i);
+});
+
+// ══════════════════════════════════════════════════════
+//  ZOOM: buttons, pinch, ctrl/⌘+scroll, trackpad pinch
+// ══════════════════════════════════════════════════════
+const MIN_CELL = 8, MAX_CELL = 110;
+let cellSize = 30, fitSize = 30, userZoomed = false;
+
+function gapFor(s) { return s >= 22 ? 2 : 1; }
+function applyCell(s) {
+  cellSize = s;
+  board.style.setProperty('--cell', s + 'px');
+  board.style.setProperty('--gap', gapFor(s) + 'px');
+  $('zoom-label').textContent = Math.round(s / fitSize * 100) + '%';
+}
+function computeFit() {
+  const cs = getComputedStyle(viewport);
+  const padX = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight) + 4;
+  const padY = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom) + 4;
+  const availW = viewport.clientWidth - padX;
+  const availH = window.innerHeight * 0.7 - padY;
+  const byW = Math.floor((availW - (cols - 1) * 2) / cols);
+  const byH = Math.floor((availH - (rows - 1) * 2) / rows);
+  // Fit the whole board on screen if the tiles stay tappable;
+  // otherwise fit the width and let the board scroll vertically.
+  const s = byH >= 22 ? Math.min(byW, byH) : Math.min(byW, Math.max(byH, 22));
+  return clamp(s, 10, 48);
+}
+function fitZoom() {
+  fitSize = computeFit();
+  applyCell(fitSize);
+  userZoomed = false;
+  viewport.scrollLeft = 0; viewport.scrollTop = 0;
+}
+
+// Board position (in tile units) under a screen point, so zooming
+// keeps that spot under the finger / cursor.
+function unitsAt(cx, cy) {
+  const r = viewport.getBoundingClientRect();
+  const p = cellSize + gapFor(cellSize);
+  return {
+    ux: (viewport.scrollLeft + (cx - r.left) - board.offsetLeft - 2) / p,
+    uy: (viewport.scrollTop + (cy - r.top) - board.offsetTop - 2) / p,
+  };
+}
+function scrollUnitsTo(ux, uy, cx, cy) {
+  const r = viewport.getBoundingClientRect();
+  const p = cellSize + gapFor(cellSize);
+  viewport.scrollLeft = ux * p + board.offsetLeft + 2 - (cx - r.left);
+  viewport.scrollTop = uy * p + board.offsetTop + 2 - (cy - r.top);
+}
+function zoomTo(s, cx, cy) {
+  s = clamp(Math.round(s), MIN_CELL, MAX_CELL);
+  const r = viewport.getBoundingClientRect();
+  if (cx == null) { cx = r.left + r.width / 2; cy = r.top + r.height / 2; }
+  const u = unitsAt(cx, cy);
+  applyCell(s);
+  userZoomed = true;
+  scrollUnitsTo(u.ux, u.uy, cx, cy);
+}
+
+$('zoom-in').addEventListener('click', () => zoomTo(cellSize * 1.25));
+$('zoom-out').addEventListener('click', () => zoomTo(cellSize / 1.25));
+$('zoom-fit').addEventListener('click', fitZoom);
+
+// Two-finger pinch on iPhone / iPad (also pans with both fingers).
+let pinch = null;
+const tDist = (a, b) => Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+const tMid = (a, b) => ({ x: (a.clientX + b.clientX) / 2, y: (a.clientY + b.clientY) / 2 });
+viewport.addEventListener('touchstart', e => {
+  if (e.touches.length === 2) {
+    const [a, b] = e.touches;
+    const m = tMid(a, b);
+    pinch = { d: tDist(a, b), s: cellSize, ...unitsAt(m.x, m.y) };
+    multiTouch = true;
+    cancelPress();
+  }
+}, { passive: true });
+viewport.addEventListener('touchmove', e => {
+  if (!pinch || e.touches.length !== 2) return;
+  e.preventDefault();
+  const [a, b] = e.touches;
+  const m = tMid(a, b);
+  const s = clamp(Math.round(pinch.s * tDist(a, b) / pinch.d), MIN_CELL, MAX_CELL);
+  if (s !== cellSize) applyCell(s);
+  userZoomed = true;
+  scrollUnitsTo(pinch.ux, pinch.uy, m.x, m.y);
+}, { passive: false });
+viewport.addEventListener('touchend', e => { if (e.touches.length < 2) pinch = null; });
+viewport.addEventListener('touchcancel', () => { pinch = null; });
+
+// Ctrl/⌘ + scroll wheel, and trackpad pinch in Chrome/Edge/Firefox.
+viewport.addEventListener('wheel', e => {
+  if (!e.ctrlKey && !e.metaKey) return;
+  e.preventDefault();
+  zoomTo(cellSize * Math.exp(-e.deltaY * 0.01), e.clientX, e.clientY);
+}, { passive: false });
+
+// Trackpad pinch in desktop Safari.
+let gesture = null;
+viewport.addEventListener('gesturestart', e => {
+  if (pinch) return;
+  e.preventDefault();
+  gesture = { s: cellSize };
+});
+viewport.addEventListener('gesturechange', e => {
+  if (!gesture || pinch) return;
+  e.preventDefault();
+  zoomTo(gesture.s * e.scale, e.clientX, e.clientY);
+});
+viewport.addEventListener('gestureend', () => { gesture = null; });
+
+let resizeT = 0;
+window.addEventListener('resize', () => {
+  clearTimeout(resizeT);
+  resizeT = setTimeout(() => {
+    if (!userZoomed) fitZoom();
+    else { fitSize = computeFit(); applyCell(cellSize); }
+  }, 120);
+});
+
+// ══════════════════════════════════════════════════════
+//  KEYBOARD (desktop)
+// ══════════════════════════════════════════════════════
+document.addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT') return;
+  if (e.key === 'F2' || e.key === 'n' || e.key === 'N') { e.preventDefault(); $('face-btn').click(); }
+  else if (e.key === 'f' || e.key === 'F') setMode(mode === 'flag' ? 'dig' : 'flag');
+  else if (e.key === '+' || e.key === '=') zoomTo(cellSize * 1.25);
+  else if (e.key === '-' || e.key === '_') zoomTo(cellSize / 1.25);
+  else if (e.key === '0') fitZoom();
+});
+
+// ══════════════════════════════════════════════════════
+//  START
+// ══════════════════════════════════════════════════════
+setMode('dig');
+if (!restore()) selectPreset('beginner');
+</script>
+</body>
+</html>
