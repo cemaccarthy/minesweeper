@@ -400,10 +400,70 @@ body::before {
 }
 .toggle-row { display: flex; justify-content: center; gap: 0.6rem; }
 .toggle-row .btn { flex: 0 0 auto; padding: 0.55rem 1.4rem; }
+
+/* ── PAGE STRUCTURE ── */
+.app { width: 100%; display: flex; flex-direction: column; align-items: center; z-index: 1; }
+.top, .bottom, .main { width: 100%; display: flex; flex-direction: column; align-items: center; }
+
+/* ══ TABLET / DESKTOP: everything fits on one screen, no page scrolling ══ */
+@media (min-width: 700px) and (min-height: 560px) {
+  html, body { height: 100%; overflow: hidden; }
+  body {
+    min-height: 0;
+    height: 100vh; height: 100dvh;
+    padding: calc(1rem + env(safe-area-inset-top)) calc(1.2rem + env(safe-area-inset-right))
+             calc(1rem + env(safe-area-inset-bottom)) calc(1.2rem + env(safe-area-inset-left));
+  }
+  .app { flex: 1; min-height: 0; display: grid; gap: 1rem; max-width: 1500px; align-items: stretch; }
+  .top, .bottom { min-height: 0; }
+  .main { min-height: 0; min-width: 0; overflow: hidden; align-items: stretch; padding: 0 4px 4px 0; }
+  .board-wrap { margin: 0; max-width: none; flex: 1; min-height: 0; display: flex; }
+  .board-card { flex: 1; min-height: 0; min-width: 0; display: flex; }
+  .board-viewport { flex: 1; min-height: 0; max-height: none; display: flex; }
+  .board { margin: auto; }   /* centred, but still scrollable when zoomed in */
+  .header { margin-bottom: 0.9rem; }
+  .col { gap: 0.8rem; }
+  .bottom .col { gap: 0.45rem; }
+  .toggle-row .btn { padding: 0.45rem 1.2rem; font-size: 0.7rem; }
+}
+
+/* iPad portrait: controls in a compact block on top, board fills the rest */
+@media (min-width: 700px) and (min-height: 560px) and (orientation: portrait) {
+  .app { grid-template-rows: auto minmax(0, 1fr) auto; }
+  .top .col {
+    max-width: 760px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 0.9rem;
+    row-gap: 0.8rem;
+  }
+  #size-row, #custom-card, #result-card { grid-column: 1 / -1; }
+  #status-card { grid-column: 1; grid-row: span 2; }
+  #mode-row, #zoom-row { grid-column: 2; }
+  .bottom .col { max-width: 760px; }
+}
+
+/* iPad landscape & computers: controls in a sidebar beside the board */
+@media (min-width: 700px) and (min-height: 560px) and (orientation: landscape) {
+  .app {
+    grid-template-columns: minmax(270px, 330px) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+    grid-template-areas: "top main" "bottom main";
+    column-gap: 1.4rem;
+    row-gap: 0.8rem;
+  }
+  .top { grid-area: top; overflow-y: auto; overflow-x: hidden; padding: 0 4px 4px 0; justify-content: flex-start; }
+  .bottom { grid-area: bottom; }
+  .main { grid-area: main; }
+  .top .size-row { grid-template-columns: repeat(3, 1fr); }
+  .label-top { font-size: 1.3rem; letter-spacing: 0.22em; }
+}
 </style>
 </head>
 <body>
 
+<div class="app">
+<div class="top">
 <div class="header">
   <div class="label-top">Minesweeper</div>
   <div class="label-sub">clear the field &middot; flag the mines</div>
@@ -435,7 +495,7 @@ body::before {
     </div>
   </div>
 
-  <div class="card status-card">
+  <div class="card status-card" id="status-card">
     <div class="counter">
       <div class="seg-row" id="mine-seg"></div>
       <div class="seg-label">mines</div>
@@ -452,7 +512,7 @@ body::before {
     <div class="result-sub" id="result-sub"></div>
   </div>
 
-  <div class="tool-row">
+  <div class="tool-row" id="mode-row">
     <button class="style-btn selected" id="mode-dig">
       <svg viewBox="0 0 20 20"><rect x="3" y="3" width="14" height="14" fill="currentColor"/></svg>Dig
     </button>
@@ -461,14 +521,16 @@ body::before {
     </button>
   </div>
 
-  <div class="tool-row">
+  <div class="tool-row" id="zoom-row">
     <button class="style-btn zoom-btn" id="zoom-out" aria-label="Zoom out">&minus;</button>
     <div class="zoom-label" id="zoom-label">100%</div>
     <button class="style-btn zoom-fit" id="zoom-fit">Fit</button>
     <button class="style-btn zoom-btn" id="zoom-in" aria-label="Zoom in">+</button>
   </div>
 </div>
+</div>
 
+<div class="main">
 <div class="board-wrap">
   <div class="card board-card" id="board-card">
     <div class="board-viewport" id="viewport">
@@ -476,7 +538,9 @@ body::before {
     </div>
   </div>
 </div>
+</div>
 
+<div class="bottom">
 <div class="col">
   <div class="info-line">
     tap to dig &middot; long-press or right-click to flag<br>
@@ -486,6 +550,9 @@ body::before {
     <button class="btn" id="sound-btn">Sound: On</button>
   </div>
   <div class="info-line" id="info-line"></div>
+</div>
+</div>
+
 </div>
 
 <script>
@@ -1228,14 +1295,25 @@ function applyCell(s) {
   board.style.setProperty('--gap', gapFor(s) + 'px');
   $('zoom-label').textContent = Math.round(s / fitSize * 100) + '%';
 }
+const fillScreen = window.matchMedia('(min-width: 700px) and (min-height: 560px)');
 function computeFit() {
   const cs = getComputedStyle(viewport);
   const padX = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight) + 4;
   const padY = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom) + 4;
   const availW = viewport.clientWidth - padX;
-  const availH = window.innerHeight * 0.7 - padY;
-  const byW = Math.floor((availW - (cols - 1) * 2) / cols);
-  const byH = Math.floor((availH - (rows - 1) * 2) / rows);
+  const fill = fillScreen.matches;
+  // iPad / desktop: the board gets whatever space is left on screen.
+  // Phone: the page scrolls, so allow up to 70% of the screen height.
+  const availH = (fill ? viewport.clientHeight : window.innerHeight * 0.7) - padY;
+  const fitIn = (w, h) => {
+    let s = Math.min(Math.floor((w - (cols - 1) * 2) / cols), Math.floor((h - (rows - 1) * 2) / rows));
+    // Tiles under 22px use 1px grid lines instead of 2px (see gapFor).
+    if (s < 22) s = Math.min(21, Math.floor((w - (cols - 1)) / cols), Math.floor((h - (rows - 1)) / rows));
+    return s;
+  };
+  if (fill) return clamp(fitIn(availW, availH), 10, 72);
+  const byW = fitIn(availW, 1e6);
+  const byH = fitIn(1e6, availH);
   // Fit the whole board on screen if the tiles stay tappable;
   // otherwise fit the width and let the board scroll vertically.
   const s = byH >= 22 ? Math.min(byW, byH) : Math.min(byW, Math.max(byH, 22));
@@ -1325,14 +1403,19 @@ viewport.addEventListener('gesturechange', e => {
 });
 viewport.addEventListener('gestureend', () => { gesture = null; });
 
+// Refit whenever the space for the board changes: rotating the iPad,
+// resizing the window, or the result banner appearing.
 let resizeT = 0;
-window.addEventListener('resize', () => {
+function onSpaceChange() {
   clearTimeout(resizeT);
   resizeT = setTimeout(() => {
     if (!userZoomed) fitZoom();
     else { fitSize = computeFit(); applyCell(cellSize); }
-  }, 120);
-});
+  }, 80);
+}
+window.addEventListener('resize', onSpaceChange);
+window.addEventListener('orientationchange', onSpaceChange);
+if (window.ResizeObserver) new ResizeObserver(onSpaceChange).observe(viewport);
 
 // ══════════════════════════════════════════════════════
 //  KEYBOARD (desktop)
